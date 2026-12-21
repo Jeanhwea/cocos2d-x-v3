@@ -50,6 +50,7 @@ static ALCdevice* s_ALDevice = nullptr;
 static ALCcontext* s_ALContext = nullptr;
 static AudioEngineImpl* s_instance = nullptr;
 
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
 typedef ALvoid (*alSourceNotificationProc)(ALuint sid, ALuint notificationID, ALvoid* userData);
 typedef ALenum (*alSourceAddNotificationProcPtr)(ALuint sid, ALuint notificationID, alSourceNotificationProc notifyProc, ALvoid* userData);
 static ALenum alSourceAddNotificationExt(ALuint sid, ALuint notificationID, alSourceNotificationProc notifyProc, ALvoid* userData)
@@ -68,7 +69,6 @@ static ALenum alSourceAddNotificationExt(ALuint sid, ALuint notificationID, alSo
     return AL_INVALID_VALUE;
 }
 
-#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
 @interface AudioEngineSessionHandler : NSObject
 {
 }
@@ -304,7 +304,11 @@ bool AudioEngineImpl::init()
 
             for (int i = 0; i < MAX_AUDIOINSTANCES; ++i) {
                 _unusedSourcesPool.push_back(_alSources[i]);
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+                // macOS can deliver queued notifications after alDeleteSources.
+                // Its streaming player already polls processed buffers on a timer.
                 alSourceAddNotificationExt(_alSources[i], AL_BUFFERS_PROCESSED, myAlSourceNotificationCallback, nullptr);
+#endif
             }
 
             // fixed #16170: Random crash in alGenBuffers(AudioCache::readDataTask) at startup
